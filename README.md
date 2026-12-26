@@ -137,8 +137,6 @@ npm run build
 
 ## Code0 Usage Experience
 
-*(Install `frigga.code0` in VS Code, run Code0 on the 4 activities below, and update each entry with what you observed and verified.)*
-
 ### Activity 1: Reviewing Input Validation & Stock Concurrency (`server/src/validators/productValidator.js`, `server/src/controllers/productController.js`)
 - **How Code0 helped:** Asked Code0 to review `productValidator.js` and `productController.js` for input validation or stock-out bypasses. Code0 confirmed negative numbers and overstock-outs are rejected, and flagged two deeper edge cases: `z.coerce.number()` accepting coercible values (like `true → 1` or `null → 0`) and `adjustStock` using a non-atomic read-then-save pattern that could race under concurrent `OUT` requests.
 - **What I independently verified:** Inspected lines 4–20 of `productValidator.js` and lines 138–156 of `productController.js`, and ran `npm test` to confirm standard negative-quantity and insufficient-stock cases return `400` with field-level details.
