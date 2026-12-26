@@ -1,5 +1,7 @@
 # StockPulse — MERN Inventory Management System
 
+**Live Demo:** [https://stockpulse-inventory-software.vercel.app/](https://stockpulse-inventory-software.vercel.app/)
+
 **StockPulse** is a full-stack SaaS-style Inventory Management System built with the **MERN stack** (MongoDB, Express.js, React.js, Node.js). It enables businesses and teams to track SKUs, monitor low-stock thresholds, prevent negative stockouts, visualize inventory analytics, and audit every stock movement.
 
 ---
