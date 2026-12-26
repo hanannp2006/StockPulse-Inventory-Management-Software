@@ -95,12 +95,14 @@ Open `http://localhost:5173` in your browser.
 
 ## Screenshots / Demonstration
 
-> Add your screenshots to `docs/screenshots/` and update the links below before pushing to GitHub.
+### Overview Dashboard (KPIs, Category Donut, Units & Price Charts, Value Flow)
+![Overview Dashboard](docs/screenshots/dashboard.png)
 
-- **Overview Dashboard (KPIs, Donut, Bar & Line Charts):** `docs/screenshots/overview.png`
-- **Products Table & Filters:** `docs/screenshots/products.png`
-- **Stock Adjustment & Audit History:** `docs/screenshots/stock-adjust.png`
-- **Dark Mode / Low Stock Alerts:** `docs/screenshots/alerts.png`
+### Products & Inventory Management
+![Products Table](docs/screenshots/products.png)
+
+### Stock Movements & Audit Log
+![Stock Movements](docs/screenshots/stock-movement.png)
 
 ---
 
@@ -112,12 +114,13 @@ Run the integration test suite (uses `mongodb-memory-server` so no external DB i
 cd server
 npm test
 ```
-Verified test cases (`5/5` passing):
+Verified test cases (`6/6` passing):
 1. API health check (`GET /api/health`)
 2. Duplicate email rejection (`409`), invalid login rejection (`401`), and unauthorized access guard (`401`)
 3. Product validation (`400` field details) and duplicate SKU rejection (`409`)
 4. Stock-out negative inventory prevention (`400`), valid stock adjustment, movement history logging (`GET /api/products/:id/movements` and `GET /api/products/movements?type=OUT`), and dashboard stats calculation
 5. Status filtering (`out_of_stock`) and product deletion
+6. Partial product update (`PUT /api/products/:id`) and empty-payload rejection (`400`)
 
 ### Frontend Production Build Check
 ```bash
@@ -136,22 +139,22 @@ npm run build
 
 *(Install `frigga.code0` in VS Code, run Code0 on the 4 activities below, and update each entry with what you observed and verified.)*
 
-### Activity 1: Reviewing Input Validation (`server/src/validators/productValidator.js`)
-- **How Code0 helped:** *(e.g., Asked Code0 to review `createProductSchema` and `adjustStockSchema` for missing edge cases like negative prices or decimal quantities.)*
-- **What I independently verified:** Tested `POST /api/products` and `POST /api/products/:id/adjust` with invalid payloads (`quantity: -5`, empty `sku`) and confirmed `400` responses returned structured field errors.
-- **Final outcome:** *(Describe the result.)*
+### Activity 1: Reviewing Input Validation & Stock Concurrency (`server/src/validators/productValidator.js`, `server/src/controllers/productController.js`)
+- **How Code0 helped:** Asked Code0 to review `productValidator.js` and `productController.js` for input validation or stock-out bypasses. Code0 confirmed negative numbers and overstock-outs are rejected, and flagged two deeper edge cases: `z.coerce.number()` accepting coercible values (like `true → 1` or `null → 0`) and `adjustStock` using a non-atomic read-then-save pattern that could race under concurrent `OUT` requests.
+- **What I independently verified:** Inspected lines 4–20 of `productValidator.js` and lines 138–156 of `productController.js`, and ran `npm test` to confirm standard negative-quantity and insufficient-stock cases return `400` with field-level details.
+- **Final outcome:** Verified that standard validation and negative-stock guards work as expected, and documented the `z.coerce.number()` and concurrency edge cases as concrete hardening items.
 
-### Activity 2: Checking Centralized Error Handling (`server/src/middleware/errorHandler.js`)
-- **How Code0 helped:** *(e.g., Used Code0 to verify how Mongoose `CastError`, `ValidationError`, and Mongo `11000` duplicate key errors are mapped to HTTP status codes.)*
-- **What I independently verified:** Tested duplicate SKU creation and malformed product IDs and confirmed clean `409` and `400` JSON responses without leaking stack traces.
-- **Final outcome:** *(Describe the result.)*
+### Activity 2: Checking Centralized Error Handling & Auth Middleware (`server/src/middleware/errorHandler.js`, `server/src/middleware/auth.js`)
+- **How Code0 helped:** Used Code0 to audit how Mongoose `CastError`, MongoDB duplicate key (`11000`), and JWT errors are handled, and whether any sensitive details leak. Code0 confirmed stack traces and raw DB internals are not exposed, while flagging that `auth.js` uses a dev fallback `JWT_SECRET` if unset and `CastError` reflects the invalid value.
+- **What I independently verified:** Inspected `errorHandler.js` and `auth.js`, and verified via API tests and the UI that duplicate SKU/email requests return `409` (`Duplicate sku already exists`) and invalid tokens return `401` without stack traces.
+- **Final outcome:** Confirmed safe JSON error responses across all routes and noted removing the `JWT_SECRET` fallback in production as a security best practice.
 
-### Activity 3: Improving Chart & UI Edge Cases (`client/src/components/OverviewCharts.jsx`)
-- **How Code0 helped:** *(e.g., Used Code0 to inspect how `ValueLineChart` and `CategoryDonutChart` handle empty states or zero-quantity products.)*
-- **What I independently verified:** Tested the Overview page in the browser with multiple categories and stock-in/stock-out movements, confirming the charts and tooltips update accurately.
-- **Final outcome:** *(Describe the result.)*
+### Activity 3: Reviewing Chart Edge Cases & Data Reconstruction (`client/src/components/OverviewCharts.jsx`)
+- **How Code0 helped:** Asked Code0 to review `CategoryDonutChart`, `ValueLineChart`, and `ScrollableBarChart` for empty states, zero quantities, and single-movement timelines. Code0 verified that empty products and zero-quantity bars are handled cleanly, and identified 3 subtle edge cases: duplicate rounded Y-axis ticks when `maxVal < 4`, stale `selectedName` if a category is removed, and `ValueLineChart` reconstructing history from current `unitPrice` within the 100-movement window.
+- **What I independently verified:** Tested the Overview page in the browser (`http://localhost:5173/`) across multiple categories, zero-quantity items, and stock-in/stock-out adjustments to confirm donut slice selection, bar hover tooltips, and the green value-flow curve render accurately.
+- **Final outcome:** Confirmed all Overview charts behave reliably in normal and empty states, and noted the small-integer Y-axis tick and historical price snapshot improvements.
 
-### Activity 4: Auditing API Test Coverage (`server/tests/api.test.js`)
-- **How Code0 helped:** *(e.g., Asked Code0 to suggest additional edge-case assertions for stock-out limits and movement filtering.)*
-- **What I independently verified:** Ran `npm test` in `server/` and confirmed all 5 integration tests passed.
-- **Final outcome:** *(Describe the result.)*
+### Activity 4: Auditing API Test Coverage (`server/tests/api.test.js`, `server/src/routes/productRoutes.js`)
+- **How Code0 helped:** Asked Code0 to compare `api.test.js` against `productRoutes.js` to identify untested workflows. Code0 confirmed health, auth, creation, stock adjustment, movement history, stats, filtering, and deletion were covered, and flagged that `PUT /api/products/:id` had no test coverage for partial updates or empty-payload rejection.
+- **What I independently verified:** Added the `PUT /api/products/:id` test case (testing both a `400` on `{}` and a `200` partial update) to `server/tests/api.test.js` and ran `npm test` in `server/`.
+- **Final outcome:** All `6/6` integration tests now pass against an isolated in-memory MongoDB instance, closing the `PUT` route coverage gap.

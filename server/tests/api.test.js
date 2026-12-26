@@ -180,4 +180,34 @@ describe('StockPulse API', () => {
       .set('Authorization', `Bearer ${authToken}`);
     assert.equal(del.status, 200);
   });
+
+  it('updates a product partially and rejects empty PUT payloads', async () => {
+    const created = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        sku: 'CAM-01',
+        name: 'DSLR Camera',
+        category: 'Electronics',
+        quantity: 6,
+        minStock: 2,
+        unitPrice: 45000,
+      });
+    const id = created.body.product._id;
+
+    const emptyUpdate = await request(app)
+      .put(`/api/products/${id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({});
+    assert.equal(emptyUpdate.status, 400);
+
+    const updated = await request(app)
+      .put(`/api/products/${id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ unitPrice: 42500, supplier: 'Canon India' });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.product.unitPrice, 42500);
+    assert.equal(updated.body.product.supplier, 'Canon India');
+    assert.equal(updated.body.product.name, 'DSLR Camera');
+  });
 });
