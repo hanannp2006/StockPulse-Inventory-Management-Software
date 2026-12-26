@@ -1,0 +1,17 @@
+import { AppError } from '../utils/AppError.js';
+
+/**
+ * Validates req.body against a Zod schema and replaces req.body with parsed data.
+ */
+export const validate = (schema) => (req, _res, next) => {
+  const result = schema.safeParse(req.body);
+  if (!result.success) {
+    const details = result.error.issues.map((issue) => ({
+      field: issue.path.join('.') || 'body',
+      message: issue.message,
+    }));
+    return next(new AppError('Validation failed', 400, details));
+  }
+  req.body = result.data;
+  next();
+};
