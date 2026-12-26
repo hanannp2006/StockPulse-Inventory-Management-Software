@@ -12,6 +12,7 @@ node_modules/
 client/dist/
 dist/
 build/
+.vercel/
 
 # Logs & OS files
 logs/
